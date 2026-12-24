@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PondokKebun Staff — Housekeeping & Penjaga</title>
+
+  <!-- PWA Meta Tags untuk Android -->
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="PK Staff" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Firebase Realtime Database (Compat SDK) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      background-color: #f1f5f9;
+    }
+    .tab-pane { display: none; animation: fadeIn 0.2s ease-out; }
+    .tab-pane.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .pb-safe-nav { padding-bottom: 5.5rem; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased bg-slate-100 min-h-screen flex flex-col">
+
+  <!-- HEADER KHUSUS STAF (TANPA MENU HARGA/KEUANGAN) -->
+  <header class="sticky top-0 z-30 bg-teal-900 text-white shadow-md">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-teal-500/20 border border-teal-400/30 flex items-center justify-center shrink-0">
+          <i data-lucide="clipboard-check" class="w-5 h-5 text-teal-200"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm font-extrabold tracking-tight leading-tight">PondokKebun Staff</h1>
+            <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-[9px] font-bold uppercase">Mode HK</span>
+          </div>
+          <p class="text-[10px] text-teal-200/90 font-medium">Operasional Lapangan • 2 Properti</p>
+        </div>
+      </div>
+      <div class="text-right">
+        <span id="staff-sync-badge" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-950/30 text-[10px] font-semibold text-teal-100">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Tersinkron
+        </span>
+      </div>
+    </div>
+
+    <!-- Filter Properti -->
+    <div class="bg-teal-950/40 border-t border-white/10 px-3 py-2">
+      <div class="max-w-3xl mx-auto flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <button onclick="setPropFilter('all')" data-prop="all" class="prop-btn shrink-0 px-3 py-1 rounded-lg text-[11px] font-bold transition">Semua (11)</button>
+        <button onclick="setPropFilter('gunung')" data-prop="gunung" class="prop-btn shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-lg text-[11px] font-bold transition">
+          <img src="logo-gunung.png" onerror="this.style.display='none';" class="w-3.5 h-3.5 rounded object-cover" alt="" />
+          Gunung (5)
+        </button>
+        <button onclick="setPropFilter('sayur')" data-prop="sayur" class="prop-btn shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-lg text-[11px] font-bold transition">
+          <img src="logo-sayur.png" onerror="this.style.display='none';" class="w-3.5 h-3.5 rounded object-cover" alt="" />
+          Sayur (6)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-4 py-4 pb-safe-nav space-y-4">
+
+    <!-- ==================== TAB 1: KAMAR & KEBERSIHAN ==================== -->
+    <section id="tab-rooms" class="tab-pane active space-y-3">
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm text-center">
+          <p class="text-[10px] font-semibold text-slate-500">Perlu Bersih</p>
+          <p id="stat-dirty" class="text-xl font-extrabold text-amber-600 mt-0.5">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm text-center">
+          <p class="text-[10px] font-semibold text-slate-500">Dibersihkan</p>
+          <p id="stat-cleaning" class="text-xl font-extrabold text-sky-600 mt-0.5">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm text-center">
+          <p class="text-[10px] font-semibold text-slate-500">Siap Huni</p>
+          <p id="stat-ready" class="text-xl font-extrabold text-emerald-600 mt-0.5">0</p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-1">
+        <h2 class="text-sm font-bold text-slate-900">Status Kebersihan Kamar</h2>
+        <span class="text-[11px] text-slate-500">Ketuk tombol untuk ubah status</span>
+      </div>
+
+      <div id="rooms-list" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ==================== TAB 2: STOK AMENITAS ==================== -->
+    <section id="tab-stock" class="tab-pane space-y-3">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+        <h2 class="text-sm font-bold text-slate-900">Pemakaian Logistik & Amenitas</h2>
+        <p class="text-[11px] text-slate-500 mt-0.5">Catat barang keluar/masuk (tanpa nominal harga). Stok menipis otomatis ditandai untuk Owner.</p>
+      </div>
+      <div id="stock-list" class="space-y-2"></div>
+    </section>
+
+    <!-- ==================== TAB 3: LAPOR KENDALA ==================== -->
+    <section id="tab-issues" class="tab-pane space-y-3">
+      <form onsubmit="submitIssue(event)" class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+        <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+          <i data-lucide="wrench" class="w-4 h-4 text-rose-600"></i> Lapor Kendala / Kerusakan
+        </h2>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Properti</label>
+            <select id="iss-prop" onchange="populateRoomOptions()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white outline-none">
+              <option value="gunung">Pondok Kebun Gunung</option>
+              <option value="sayur">Pondok Kebun Sayur</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Kamar / Area</label>
+            <select id="iss-room" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Prioritas</label>
+            <select id="iss-priority" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white outline-none">
+              <option value="Rendah">Rendah</option>
+              <option value="Sedang" selected>Sedang</option>
+              <option value="Tinggi">Tinggi (Darurat)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Nama Pelapor</label>
+            <input type="text" id="iss-by" required placeholder="Mis: Putu / Sari" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[10px] font-semibold text-slate-500 mb-1">Deskripsi Kendala</label>
+          <input type="text" id="iss-title" required placeholder="Mis: Keran wastafel bocor / AC kurang dingin" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition active:scale-95">
+          Kirim Laporan Kendala
+        </button>
+      </form>
+
+      <div class="space-y-2">
+        <h3 class="text-xs font-bold text-slate-700 px-1">Daftar Kendala Terkini</h3>
+        <div id="issues-list" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: TUGAS & SHIFT ==================== -->
+    <section id="tab-tasks" class="tab-pane space-y-3">
+      <form onsubmit="addTask(event)" class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-2.5">
+        <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+          <i data-lucide="list-todo" class="w-4 h-4 text-teal-600"></i> Tambah Tugas Shift
+        </h2>
+        <div class="grid grid-cols-2 gap-2">
+          <select id="tsk-prop" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white outline-none">
+            <option value="gunung">Gunung</option>
+            <option value="sayur">Sayur</option>
+          </select>
+          <select id="tsk-shift" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white outline-none">
+            <option value="Pagi">Shift Pagi</option>
+            <option value="Sore">Shift Sore</option>
+            <option value="Malam">Shift Malam</option>
+          </select>
+        </div>
+        <input type="text" id="tsk-title" required placeholder="Tugas harian (mis: Siram kebun & cek lampu taman)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none" />
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition">Simpan Tugas</button>
+      </form>
+
+      <div id="tasks-list" class="space-y-2"></div>
+
+      <!-- Log Serah Terima Shift -->
+      <form onsubmit="addHandover(event)" class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-2.5 mt-4">
+        <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+          <i data-lucide="repeat" class="w-4 h-4 text-sky-600"></i> Log Serah Terima Shift
+        </h2>
+        <div class="grid grid-cols-2 gap-2">
+          <select id="ho-prop" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white outline-none">
+            <option value="gunung">Gunung</option>
+            <option value="sayur">Sayur</option>
+          </select>
+          <input type="text" id="ho-by" required placeholder="Dari (mis: Putu)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none" />
+        </div>
+        <textarea id="ho-note" rows="2" required placeholder="Catatan penting untuk shift berikutnya (mis: G-04 minta 2 breakfast jam 07.30)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none resize-none"></textarea>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition">Simpan Catatan Shift</button>
+      </form>
+      <div id="handover-list" class="space-y-2"></div>
+    </section>
+
+    <!-- ==================== TAB 5: BREAKFAST & DAPUR ==================== -->
+    <section id="tab-breakfast" class="tab-pane space-y-3">
+      <form onsubmit="addBreakfast(event)" class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-2.5">
+        <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+          <i data-lucide="utensils" class="w-4 h-4 text-amber-600"></i> Pesanan Breakfast Tamu
+        </h2>
+        <div class="grid grid-cols-2 gap-2">
+          <select id="bf-prop" onchange="populateBfRoomOptions()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white outline-none">
+            <option value="gunung">Pondok Kebun Gunung</option>
+            <option value="sayur">Pondok Kebun Sayur</option>
+          </select>
+          <select id="bf-room" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white outline-none"></select>
+          <select id="bf-menu" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white outline-none">
+            <option value="Nasi Goreng + Telur">Nasi Goreng + Telur</option>
+            <option value="Roti Bakar & Telur">Roti Bakar & Telur</option>
+            <option value="Bubur Ayam">Bubur Ayam</option>
+            <option value="Pancake Pisang">Pancake Pisang</option>
+          </select>
+          <input type="time" id="bf-time" value="07:30" required class="px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <input type="number" id="bf-pax" min="1" value="2" required placeholder="Porsi" class="px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none" />
+          <input type="text" id="bf-note" placeholder="Catatan (mis: tidak pedas, kopi hitam)" class="col-span-2 px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition">Tambah Pesanan Sarapan</button>
+      </form>
+
+      <div class="space-y-2">
+        <h3 class="text-xs font-bold text-slate-700 px-1">Antrean Masak & Antar</h3>
+        <div id="breakfast-list" class="space-y-2"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-2.5 mt-2">
+        <h3 class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+          <i data-lucide="shopping-basket" class="w-4 h-4 text-teal-600"></i> Stok Bahan Dapur
+        </h3>
+        <div id="kitchen-list" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6: SOP KERJA ==================== -->
+    <section id="tab-sop" class="tab-pane space-y-3">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+        <h2 class="text-sm font-bold text-slate-900">SOP Kerja PondokKebun</h2>
+        <p class="text-[11px] text-slate-500 mt-0.5">Panduan standar untuk penjaga, housekeeping, dan dapur sarapan di 2 properti.</p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-2">
+        <h3 class="text-xs font-bold text-teal-800 flex items-center gap-1.5"><i data-lucide="log-in" class="w-4 h-4"></i> 1. SOP Check-in & Check-out Tamu</h3>
+        <ul class="text-xs text-slate-700 space-y-1.5 list-disc list-inside leading-relaxed">
+          <li>Sambut tamu dengan ramah & cek foto/identitas KTP atau Paspor.</li>
+          <li>Serahkan kunci kamar, jelaskan password WiFi, jam sarapan, dan aturan rumah.</li>
+          <li>Saat check-out, cek kondisi kamar, kelengkapan handuk, dan barang tamu yang tertinggal.</li>
+          <li>Segera ubah status kamar di tab <strong>Kamar</strong> menjadi <em>Perlu Bersih</em>.</li>
+        </ul>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-2">
+        <h3 class="text-xs font-bold text-sky-800 flex items-center gap-1.5"><i data-lucide="sparkles" class="w-4 h-4"></i> 2. SOP Kebersihan Kamar (HK)</h3>
+        <ul class="text-xs text-slate-700 space-y-1.5 list-disc list-inside leading-relaxed">
+          <li>Ganti sprei, sarung bantal, dan handuk bersih untuk setiap tamu baru.</li>
+          <li>Sapu & pel seluruh lantai kamar serta bersihkan kaca/jendela dari debu.</li>
+          <li>Sikat kamar mandi, wastafel, dan kloset; pastikan tidak ada bau dan lantai kering.</li>
+          <li>Isi ulang sabun, shampoo, sikat gigi, dan air mineral lalu catat di tab <strong>Amenitas</strong>.</li>
+          <li>Cek AC, lampu, dan keran air; laporkan jika rusak di tab <strong>Kendala</strong>.</li>
+        </ul>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-2">
+        <h3 class="text-xs font-bold text-amber-800 flex items-center gap-1.5"><i data-lucide="utensils" class="w-4 h-4"></i> 3. SOP Dapur & Breakfast</h3>
+        <ul class="text-xs text-slate-700 space-y-1.5 list-disc list-inside leading-relaxed">
+          <li>Pastikan tangan bersih, meja dapur rapi, dan bahan segar sebelum mulai memasak.</li>
+          <li>Cek catatan khusus tamu (tidak pedas / alergi) sebelum menyajikan.</li>
+          <li>Sajikan tepat waktu sesuai jam antar dan ubah status menjadi <em>Diantar</em>.</li>
+          <li>Setelah selesai, cuci alat masak, matikan kompor/gas, dan cek stok bahan dapur.</li>
+        </ul>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-2">
+        <h3 class="text-xs font-bold text-slate-800 flex items-center gap-1.5"><i data-lucide="shield-check" class="w-4 h-4"></i> 4. SOP Penjaga & Keamanan Malam</h3>
+        <ul class="text-xs text-slate-700 space-y-1.5 list-disc list-inside leading-relaxed">
+          <li>Nyalakan lampu taman/teras saat sore dan matikan lampu area yang tidak dipakai di pagi hari.</li>
+          <li>Pastikan gerbang utama terkunci rapi setelah pukul 22.00 WITA.</li>
+          <li>Cek kran air luar, pompa, dan kompor dapur sebelum istirahat.</li>
+          <li>Tulis catatan penting di <strong>Log Serah Terima Shift</strong> pada tab Tugas.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 px-1 py-1.5 flex justify-around items-center shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+    <button onclick="switchTab('rooms')" data-tab="rooms" class="nav-btn flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl text-[10px] font-bold transition">
+      <i data-lucide="bed-double" class="w-5 h-5"></i><span>Kamar</span>
+    </button>
+    <button onclick="switchTab('breakfast')" data-tab="breakfast" class="nav-btn flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl text-[10px] font-bold transition">
+      <i data-lucide="utensils" class="w-5 h-5"></i><span>Dapur</span>
+    </button>
+    <button onclick="switchTab('stock')" data-tab="stock" class="nav-btn flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl text-[10px] font-bold transition">
+      <i data-lucide="package" class="w-5 h-5"></i><span>Stok</span>
+    </button>
+    <button onclick="switchTab('issues')" data-tab="issues" class="nav-btn flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl text-[10px] font-bold transition">
+      <i data-lucide="wrench" class="w-5 h-5"></i><span>Kendala</span>
+    </button>
+    <button onclick="switchTab('tasks')" data-tab="tasks" class="nav-btn flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl text-[10px] font-bold transition">
+      <i data-lucide="check-square" class="w-5 h-5"></i><span>Tugas</span>
+    </button>
+    <button onclick="switchTab('sop')" data-tab="sop" class="nav-btn flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl text-[10px] font-bold transition">
+      <i data-lucide="book-open" class="w-5 h-5"></i><span>SOP</span>
+    </button>
+  </nav>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-xl flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300">
+    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toast-msg">Tersimpan</span>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'pondokkebun_data_v2';
+    let currentProp = 'all';
+
+    // Konfigurasi Firebase Realtime Database (PondokKebun)
+    const firebaseConfig = {
+      apiKey: "AIzaSyCRFWBwTeDvsrk_VUjLohnGd-9xLKkEFyw",
+      authDomain: "pondokkebun-pms.firebaseapp.com",
+      databaseURL: "https://pondokkebun-pms-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "pondokkebun-pms",
+      storageBucket: "pondokkebun-pms.firebasestorage.app",
+      messagingSenderId: "736567180377",
+      appId: "1:736567180377:web:89622b0c3107173dc4c548",
+      measurementId: "G-96FVZGRT7S"
+    };
+
+    let db = null;
+    try {
+      if (typeof firebase !== 'undefined') {
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.database();
+      }
+    } catch (e) {
+      console.warn('Firebase init fallback to local:', e);
+    }
+
+    function updateSyncBadge(online) {
+      const el = document.getElementById('staff-sync-badge');
+      if (!el) return;
+      el.innerHTML = online
+        ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Cloud Live'
+        : '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Lokal';
+    }
+
+    // Fallback data jika staff.html dibuka sebelum index.html pernah dijalankan
+    const fallbackState = {
+      rooms: [
+        { id: 'G-01', propertyId: 'gunung', name: 'Klasik 01', type: 'Klasik', occupancy: 'Available', cleaningStatus: 'Ready' },
+        { id: 'G-02', propertyId: 'gunung', name: 'Klasik 02', type: 'Klasik', occupancy: 'Occupied', cleaningStatus: 'Cleaning' },
+        { id: 'G-03', propertyId: 'gunung', name: 'Klasik 03', type: 'Klasik', occupancy: 'Available', cleaningStatus: 'Ready' },
+        { id: 'G-04', propertyId: 'gunung', name: 'Jineng 04', type: 'Jineng', occupancy: 'Reserved', cleaningStatus: 'Dirty' },
+        { id: 'G-05', propertyId: 'gunung', name: 'Jineng 05', type: 'Jineng', occupancy: 'Available', cleaningStatus: 'Ready' },
+        { id: 'S-01', propertyId: 'sayur', name: 'Secret View 01', type: 'Secret View', occupancy: 'Occupied', cleaningStatus: 'Cleaning' },
+        { id: 'S-02', propertyId: 'sayur', name: 'Secret View 02', type: 'Secret View', occupancy: 'Available', cleaningStatus: 'Ready' },
+        { id: 'S-03', propertyId: 'sayur', name: 'Secret View 03', type: 'Secret View', occupancy: 'Reserved', cleaningStatus: 'Dirty' },
+        { id: 'S-04', propertyId: 'sayur', name: 'Secret View 04', type: 'Secret View', occupancy: 'Available', cleaningStatus: 'Ready' },
+        { id: 'S-05', propertyId: 'sayur', name: 'Easy Access 05', type: 'Easy Access', occupancy: 'Available', cleaningStatus: 'Ready' },
+        { id: 'S-06', propertyId: 'sayur', name: 'Easy Access 06', type: 'Easy Access', occupancy: 'Available', cleaningStatus: 'Ready' }
+      ],
+      inventory: [
+        { id: 'INV-G1', propertyId: 'gunung', name: 'Sabun', stock: 14, minStock: 8, unit: 'botol' },
+        { id: 'INV-G2', propertyId: 'gunung', name: 'Shampoo', stock: 6, minStock: 8, unit: 'botol' },
+        { id: 'INV-G3', propertyId: 'gunung', name: 'Sikat Gigi', stock: 20, minStock: 10, unit: 'set' },
+        { id: 'INV-G4', propertyId: 'gunung', name: 'Handuk', stock: 12, minStock: 8, unit: 'pcs' },
+        { id: 'INV-G5', propertyId: 'gunung', name: 'Air Mineral', stock: 10, minStock: 12, unit: 'botol' },
+        { id: 'INV-S1', propertyId: 'sayur', name: 'Sabun', stock: 18, minStock: 10, unit: 'botol' },
+        { id: 'INV-S2', propertyId: 'sayur', name: 'Shampoo', stock: 7, minStock: 10, unit: 'botol' },
+        { id: 'INV-S3', propertyId: 'sayur', name: 'Sikat Gigi', stock: 24, minStock: 12, unit: 'set' },
+        { id: 'INV-S4', propertyId: 'sayur', name: 'Handuk', stock: 14, minStock: 10, unit: 'pcs' },
+        { id: 'INV-S5', propertyId: 'sayur', name: 'Air Mineral', stock: 9, minStock: 15, unit: 'botol' }
+      ],
+      issues: [
+        { id: 'ISS-1', propertyId: 'gunung', room: 'G-04 (Jineng 04)', title: 'Lampu teras belakang redup', priority: 'Sedang', status: 'Open', reportedBy: 'Putu (Staff)', date: '2026-12-24' },
+        { id: 'ISS-2', propertyId: 'sayur', room: 'S-03 (Secret View 03)', title: 'AC kurang dingin, perlu cuci filter', priority: 'Tinggi', status: 'Proses', reportedBy: 'Budi (HK)', date: '2026-12-23' }
+      ],
+      tasks: [
+        { id: 'TSK-1', propertyId: 'gunung', shift: 'Pagi', title: 'Cek & isi ulang amenitas Klasik 01 & 03', assignedTo: 'Putu (HK)', done: true },
+        { id: 'TSK-2', propertyId: 'sayur', shift: 'Pagi', title: 'Bersihkan & ganti sprei Secret View 03', assignedTo: 'Sari (HK)', done: false }
+      ],
+      breakfastOrders: [
+        { id: 'BF-1', propertyId: 'gunung', room: 'G-02 (Klasik 02)', menu: 'Nasi Goreng + Telur', pax: 2, time: '07:30', note: '1 tidak pedas, 2 kopi hitam', status: 'Menunggu' },
+        { id: 'BF-2', propertyId: 'sayur', room: 'S-01 (Secret View 01)', menu: 'Roti Bakar & Telur', pax: 2, time: '08:00', note: 'Teh hangat tawar', status: 'Dimasak' }
+      ],
+      kitchenStock: [
+        { id: 'KT-1', propertyId: 'gunung', name: 'Telur', stock: 12, minStock: 10, unit: 'butir' },
+        { id: 'KT-2', propertyId: 'gunung', name: 'Beras', stock: 4, minStock: 3, unit: 'kg' },
+        { id: 'KT-3', propertyId: 'gunung', name: 'Kopi & Teh', stock: 2, minStock: 2, unit: 'pack' },
+        { id: 'KT-4', propertyId: 'gunung', name: 'Gas LPG', stock: 1, minStock: 1, unit: 'tabung' },
+        { id: 'KT-5', propertyId: 'sayur', name: 'Telur', stock: 18, minStock: 10, unit: 'butir' },
+        { id: 'KT-6', propertyId: 'sayur', name: 'Roti Tawar', stock: 1, minStock: 2, unit: 'pack' },
+        { id: 'KT-7', propertyId: 'sayur', name: 'Minyak Goreng', stock: 2, minStock: 1, unit: 'liter' }
+      ],
+      handovers: [
+        { id: 'HO-1', propertyId: 'gunung', by: 'Putu', note: 'G-04 check-in sore, besok minta 2 breakfast jam 07.30.', date: '2026-12-24' }
+      ]
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const s = localStorage.getItem(STORAGE_KEY);
+        if (s) return JSON.parse(s);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(fallbackState));
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (db) {
+        db.ref(STORAGE_KEY).set(state).catch(err => console.warn('Sync error:', err));
+      }
+    }
+
+    function propLabel(pid) { return pid === 'gunung' ? 'Gunung' : 'Sayur'; }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.classList.remove('opacity-0', 'pointer-events-none');
+      setTimeout(() => t.classList.add('opacity-0', 'pointer-events-none'), 2200);
+    }
+
+    function setPropFilter(pid) {
+      currentProp = pid;
+      document.querySelectorAll('.prop-btn').forEach(b => {
+        const on = b.dataset.prop === pid;
+        b.className = `prop-btn shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-lg text-[11px] font-bold transition ${on ? 'bg-white text-teal-900 shadow' : 'text-teal-100 hover:bg-white/10'}`;
+      });
+      renderAll();
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const on = btn.dataset.tab === tab;
+        btn.className = `nav-btn flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl text-[10px] font-bold transition ${on ? 'text-teal-700 bg-teal-50' : 'text-slate-400'}`;
+      });
+      renderAll();
+    }
+
+    function cycleCleaningStatus(roomId) {
+      const r = state.rooms.find(x => x.id === roomId);
+      if (!r) return;
+      const order = ['Dirty', 'Cleaning', 'Ready'];
+      r.cleaningStatus = order[(order.indexOf(r.cleaningStatus) + 1) % order.length];
+      saveState();
+      renderRooms();
+      showToast(`${r.id} ${r.name} → ${r.cleaningStatus}`);
+    }
+
+    function renderRooms() {
+      const rooms = currentProp === 'all' ? state.rooms : state.rooms.filter(r => r.propertyId === currentProp);
+      document.getElementById('stat-dirty').textContent = rooms.filter(r => r.cleaningStatus === 'Dirty').length;
+      document.getElementById('stat-cleaning').textContent = rooms.filter(r => r.cleaningStatus === 'Cleaning').length;
+      document.getElementById('stat-ready').textContent = rooms.filter(r => r.cleaningStatus === 'Ready').length;
+
+      const badge = s => {
+        if (s === 'Ready') return { cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', label: 'Siap Huni' };
+        if (s === 'Cleaning') return { cls: 'bg-sky-100 text-sky-800 border-sky-200', label: 'Sedang Dibersihkan' };
+        return { cls: 'bg-amber-100 text-amber-800 border-amber-200', label: 'Perlu Bersih' };
+      };
+
+      document.getElementById('rooms-list').innerHTML = rooms.map(r => {
+        const b = badge(r.cleaningStatus);
+        return `
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">${r.id}</span>
+                <h3 class="text-xs font-bold text-slate-900 truncate">${r.name}</h3>
+                <span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 text-[9px] font-semibold">${propLabel(r.propertyId)}</span>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-1">Status Tamu: <strong class="text-slate-700">${r.occupancy || 'Available'}</strong></p>
+            </div>
+            <button onclick="cycleCleaningStatus('${r.id}')" class="shrink-0 px-3 py-2 rounded-xl border text-[11px] font-bold transition active:scale-95 ${b.cls}">
+              ${b.label} ↻
+            </button>
+          </div>`;
+      }).join('');
+    }
+
+    function adjStock(id, delta) {
+      const a = state.inventory.find(x => x.id === id);
+      if (!a) return;
+      a.stock = Math.max(0, a.stock + delta);
+      saveState();
+      renderStock();
+      showToast(`${a.name}: ${a.stock} ${a.unit}`);
+    }
+
+    function renderStock() {
+      const inv = currentProp === 'all' ? state.inventory : state.inventory.filter(i => i.propertyId === currentProp);
+      document.getElementById('stock-list').innerHTML = inv.map(a => {
+        const low = a.stock <= a.minStock;
+        return `
+          <div class="bg-white rounded-2xl p-3 border ${low ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200/80'} shadow-sm flex items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold text-slate-900">${a.name}</span>
+                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9px] font-semibold">${propLabel(a.propertyId)}</span>
+                ${low ? `<span class="px-1.5 py-0.5 rounded bg-amber-200 text-amber-900 text-[9px] font-bold">Stok Menipis</span>` : ''}
+              </div>
+              <p class="text-[10px] text-slate-500 mt-0.5">Batas minimum: ${a.minStock} ${a.unit}</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="adjStock('${a.id}', -1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-sm">-</button>
+              <span class="w-10 text-center text-xs font-extrabold text-slate-900">${a.stock}</span>
+              <button onclick="adjStock('${a.id}', 1)" class="w-8 h-8 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm">+</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function populateRoomOptions() {
+      const pid = document.getElementById('iss-prop').value;
+      const rooms = state.rooms.filter(r => r.propertyId === pid);
+      document.getElementById('iss-room').innerHTML =
+        rooms.map(r => `<option value="${r.id} (${r.name})">${r.id} — ${r.name}</option>`).join('') +
+        `<option value="Area Umum">Area Umum / Taman</option>`;
+    }
+
+    function submitIssue(e) {
+      e.preventDefault();
+      state.issues.unshift({
+        id: 'ISS-' + Date.now(),
+        propertyId: document.getElementById('iss-prop').value,
+        room: document.getElementById('iss-room').value,
+        title: document.getElementById('iss-title').value.trim(),
+        priority: document.getElementById('iss-priority').value,
+        status: 'Open',
+        reportedBy: document.getElementById('iss-by').value.trim(),
+        date: new Date().toISOString().split('T')[0]
+      });
+      saveState();
+      e.target.reset();
+      populateRoomOptions();
+      renderIssues();
+      showToast('Laporan kendala dikirim ke Owner!');
+    }
+
+    function renderIssues() {
+      const list = currentProp === 'all' ? state.issues : state.issues.filter(i => i.propertyId === currentProp);
+      document.getElementById('issues-list').innerHTML = list.map(i => {
+        const sColor = i.status === 'Selesai' ? 'bg-emerald-100 text-emerald-800' : (i.status === 'Proses' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700');
+        return `
+          <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-slate-800">${propLabel(i.propertyId)} • ${i.room}</span>
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${sColor}">${i.status}</span>
+            </div>
+            <p class="text-xs text-slate-700">${i.title}</p>
+            <p class="text-[10px] text-slate-400">Prioritas: ${i.priority} • Oleh: ${i.reportedBy} • ${i.date}</p>
+          </div>`;
+      }).join('') || '<p class="text-xs text-slate-400 text-center py-4">Belum ada laporan kendala.</p>';
+    }
+
+    function addTask(e) {
+      e.preventDefault();
+      if (!state.tasks) state.tasks = [];
+      state.tasks.unshift({
+        id: 'TSK-' + Date.now(),
+        propertyId: document.getElementById('tsk-prop').value,
+        shift: document.getElementById('tsk-shift').value,
+        title: document.getElementById('tsk-title').value.trim(),
+        assignedTo: 'Staf Shift',
+        done: false
+      });
+      saveState();
+      e.target.reset();
+      renderTasks();
+      showToast('Tugas ditambahkan');
+    }
+
+    function toggleTask(id) {
+      const t = (state.tasks || []).find(x => x.id === id);
+      if (!t) return;
+      t.done = !t.done;
+      saveState();
+      renderTasks();
+    }
+
+    function renderTasks() {
+      const all = state.tasks || [];
+      const list = currentProp === 'all' ? all : all.filter(t => t.propertyId === currentProp);
+      document.getElementById('tasks-list').innerHTML = list.map(t => `
+        <button onclick="toggleTask('${t.id}')" class="w-full text-left bg-white rounded-2xl p-3 border ${t.done ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200/80'} shadow-sm flex items-center gap-3">
+          <div class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${t.done ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300'}">
+            ${t.done ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-xs font-semibold ${t.done ? 'line-through text-slate-400' : 'text-slate-800'}">${t.title}</p>
+            <p class="text-[10px] text-slate-500 mt-0.5">${propLabel(t.propertyId)} • Shift ${t.shift}</p>
+          </div>
+        </button>`).join('') || '<p class="text-xs text-slate-400 text-center py-4">Belum ada tugas shift.</p>';
+      lucide.createIcons();
+    }
+
+    // ---------- BREAKFAST & DAPUR ----------
+    function populateBfRoomOptions() {
+      const pid = document.getElementById('bf-prop').value;
+      const rooms = state.rooms.filter(r => r.propertyId === pid);
+      document.getElementById('bf-room').innerHTML = rooms.map(r => `<option value="${r.id} (${r.name})">${r.id} — ${r.name}</option>`).join('');
+    }
+
+    function addBreakfast(e) {
+      e.preventDefault();
+      if (!state.breakfastOrders) state.breakfastOrders = [];
+      state.breakfastOrders.unshift({
+        id: 'BF-' + Date.now(),
+        propertyId: document.getElementById('bf-prop').value,
+        room: document.getElementById('bf-room').value,
+        menu: document.getElementById('bf-menu').value,
+        pax: Number(document.getElementById('bf-pax').value || 1),
+        time: document.getElementById('bf-time').value,
+        note: document.getElementById('bf-note').value.trim() || '-',
+        status: 'Menunggu'
+      });
+      saveState();
+      e.target.reset();
+      populateBfRoomOptions();
+      renderBreakfast();
+      showToast('Pesanan breakfast ditambahkan!');
+    }
+
+    function cycleBfStatus(id) {
+      const b = (state.breakfastOrders || []).find(x => x.id === id);
+      if (!b) return;
+      const order = ['Menunggu', 'Dimasak', 'Diantar'];
+      b.status = order[(order.indexOf(b.status) + 1) % order.length];
+      saveState();
+      renderBreakfast();
+      showToast(`${b.room} → ${b.status}`);
+    }
+
+    function adjKitchen(id, delta) {
+      const k = (state.kitchenStock || []).find(x => x.id === id);
+      if (!k) return;
+      k.stock = Math.max(0, k.stock + delta);
+      saveState();
+      renderBreakfast();
+      showToast(`${k.name}: ${k.stock} ${k.unit}`);
+    }
+
+    function renderBreakfast() {
+      const orders = state.breakfastOrders || fallbackState.breakfastOrders;
+      if (!state.breakfastOrders) state.breakfastOrders = orders;
+      const filteredOrders = currentProp === 'all' ? orders : orders.filter(b => b.propertyId === currentProp);
+
+      document.getElementById('breakfast-list').innerHTML = filteredOrders.map(b => {
+        const sColor = b.status === 'Diantar' ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : (b.status === 'Dimasak' ? 'bg-sky-100 text-sky-800 border-sky-200' : 'bg-amber-100 text-amber-800 border-amber-200');
+        return `
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">${b.time}</span>
+                <span class="text-xs font-bold text-slate-900">${b.room}</span>
+                <span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 text-[9px] font-semibold">${propLabel(b.propertyId)}</span>
+              </div>
+              <p class="text-xs font-semibold text-amber-700 mt-1">${b.menu} • ${b.pax} porsi</p>
+              <p class="text-[10px] text-slate-500 mt-0.5">Catatan: ${b.note}</p>
+            </div>
+            <button onclick="cycleBfStatus('${b.id}')" class="shrink-0 px-3 py-2 rounded-xl border text-[11px] font-bold transition active:scale-95 ${sColor}">
+              ${b.status} ↻
+            </button>
+          </div>`;
+      }).join('') || '<p class="text-xs text-slate-400 text-center py-4">Belum ada pesanan breakfast.</p>';
+
+      const kStock = state.kitchenStock || fallbackState.kitchenStock;
+      if (!state.kitchenStock) state.kitchenStock = kStock;
+      const filteredK = currentProp === 'all' ? kStock : kStock.filter(k => k.propertyId === currentProp);
+      document.getElementById('kitchen-list').innerHTML = filteredK.map(k => {
+        const low = k.stock <= k.minStock;
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${low ? 'border-amber-300 bg-amber-50/50' : 'border-slate-100 bg-slate-50'}">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold text-slate-900">${k.name}</span>
+                <span class="px-1.5 py-0.5 rounded bg-white text-slate-600 text-[9px] font-semibold border border-slate-200">${propLabel(k.propertyId)}</span>
+                ${low ? `<span class="px-1.5 py-0.5 rounded bg-amber-200 text-amber-900 text-[9px] font-bold">Hampir Habis</span>` : ''}
+              </div>
+              <p class="text-[10px] text-slate-500">Min: ${k.minStock} ${k.unit}</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="adjKitchen('${k.id}', -1)" class="w-7 h-7 rounded-lg bg-white border border-slate-200 font-bold text-xs">-</button>
+              <span class="w-8 text-center text-xs font-extrabold text-slate-900">${k.stock}</span>
+              <button onclick="adjKitchen('${k.id}', 1)" class="w-7 h-7 rounded-lg bg-teal-600 text-white font-bold text-xs">+</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // ---------- LOG SERAH TERIMA SHIFT ----------
+    function addHandover(e) {
+      e.preventDefault();
+      if (!state.handovers) state.handovers = [];
+      state.handovers.unshift({
+        id: 'HO-' + Date.now(),
+        propertyId: document.getElementById('ho-prop').value,
+        by: document.getElementById('ho-by').value.trim(),
+        note: document.getElementById('ho-note').value.trim(),
+        date: new Date().toISOString().split('T')[0]
+      });
+      saveState();
+      e.target.reset();
+      renderHandovers();
+      showToast('Catatan serah terima disimpan');
+    }
+
+    function renderHandovers() {
+      const list = state.handovers || fallbackState.handovers;
+      if (!state.handovers) state.handovers = list;
+      const filtered = currentProp === 'all' ? list : list.filter(h => h.propertyId === currentProp);
+      document.getElementById('handover-list').innerHTML = filtered.map(h => `
+        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm">
+          <div class="flex items-center justify-between text-[10px] text-slate-500 mb-1">
+            <span class="font-bold text-sky-700">${propLabel(h.propertyId)} • Dari: ${h.by}</span>
+            <span>${h.date}</span>
+          </div>
+          <p class="text-xs text-slate-700">${h.note}</p>
+        </div>`).join('') || '<p class="text-xs text-slate-400 text-center py-3">Belum ada catatan serah terima.</p>';
+    }
+
+    function renderAll() {
+      renderRooms();
+      renderBreakfast();
+      renderStock();
+      renderIssues();
+      renderTasks();
+      renderHandovers();
+      lucide.createIcons();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      populateRoomOptions();
+      populateBfRoomOptions();
+      setPropFilter('all');
+      switchTab('rooms');
+
+      if (db) {
+        db.ref(STORAGE_KEY).on('value', (snap) => {
+          const val = snap.val();
+          if (val && typeof val === 'object') {
+            state = val;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            renderAll();
+            updateSyncBadge(true);
+          } else {
+            // Inisialisasi awal di cloud jika database masih kosong
+            saveState();
+            updateSyncBadge(true);
+          }
+        }, () => updateSyncBadge(false));
+      } else {
+        updateSyncBadge(false);
+      }
+    });
+  </script>
+</body>
+</html>
